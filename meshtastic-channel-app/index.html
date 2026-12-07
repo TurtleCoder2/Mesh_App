@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07111f" />
+    <title>SENG3240 Meshtastic Console</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <p class="eyebrow">WIO TRACKER L1 PRO</p>
+        <h1>Meshtastic Channel Console</h1>
+        <p class="sub">Connect over Bluetooth, select <strong>SENG3240</strong>, send the fixed message, and monitor incoming channel traffic.</p>
+      </header>
+
+      <section class="card controls" aria-labelledby="connection-heading">
+        <div class="section-title">
+          <div><span class="step">1</span><h2 id="connection-heading">Connection</h2></div>
+          <span id="status" class="status disconnected">Disconnected</span>
+        </div>
+        <div class="button-row">
+          <button id="connect" class="primary">Connect Wio Tracker</button>
+          <button id="disconnect" disabled>Disconnect</button>
+        </div>
+        <p id="device-name" class="muted">No Bluetooth device selected.</p>
+      </section>
+
+      <section class="card" aria-labelledby="channel-heading">
+        <div class="section-title"><div><span class="step">2</span><h2 id="channel-heading">Channel</h2></div></div>
+        <label for="channel">Configured channels</label>
+        <select id="channel" disabled><option value="">Connect to load channels</option></select>
+        <p id="channel-note" class="muted">The app will prefer channel 1 named SENG3240.</p>
+      </section>
+
+      <section class="card" aria-labelledby="send-heading">
+        <div class="section-title"><div><span class="step">3</span><h2 id="send-heading">Send</h2></div></div>
+        <label for="message">Fixed message</label>
+        <div class="send-row">
+          <input id="message" value="Howdy from ed" readonly />
+          <button id="send" class="accent" disabled>Send message</button>
+        </div>
+      </section>
+
+      <section class="card log-card" aria-labelledby="log-heading">
+        <div class="section-title">
+          <div><span class="step">4</span><h2 id="log-heading">Received messages</h2></div>
+          <button id="clear" class="small">Clear</button>
+        </div>
+        <div class="log-head"><span>Time</span><span>Sender</span><span>Channel</span><span>Message</span></div>
+        <ol id="log" class="log" aria-live="polite">
+          <li class="empty">Messages received on the selected channel will appear here.</li>
+        </ol>
+      </section>
+
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

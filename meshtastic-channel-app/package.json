@@ -1,0 +1,19 @@
+{
+  "name": "meshtastic-seng3240-channel-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@meshtastic/core": "2.6.7",
+    "@meshtastic/transport-web-bluetooth": "2.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}
