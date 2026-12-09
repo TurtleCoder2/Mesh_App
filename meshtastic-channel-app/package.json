@@ -9,8 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@meshtastic/core": "2.6.7",
-    "@meshtastic/transport-web-bluetooth": "2.6.7"
+    "@meshtastic/core": "npm:@jsr/meshtastic__core@2.6.2",
+    "@meshtastic/transport-web-bluetooth": "npm:@jsr/meshtastic__transport-web-bluetooth"
   },
   "devDependencies": {
     "typescript": "^5.7.2",

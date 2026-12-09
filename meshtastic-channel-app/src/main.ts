@@ -1,6 +1,6 @@
 import { MeshDevice } from "@meshtastic/core";
 import { TransportWebBluetooth } from "@meshtastic/transport-web-bluetooth";
-import "./style.css";
+
 
 const TARGET_NAME = "SENG3240";
 const TARGET_INDEX = 1;
@@ -57,8 +57,19 @@ function getChannelIndex(value: any): number {
 function decodeText(value: any): string {
   const payload = getPayload(value);
   const text = payload?.text ?? payload?.payload ?? value?.text;
-  if (typeof text === "string") return text;
-  if (text instanceof Uint8Array || Array.isArray(text)) return new TextDecoder().decode(text);
+
+  if (typeof text === "string") {
+    return text;
+  }
+
+  if (text instanceof Uint8Array) {
+    return new TextDecoder().decode(text);
+  }
+
+  if (Array.isArray(text)) {
+    return new TextDecoder().decode(new Uint8Array(text));
+  }
+
   return "";
 }
 
