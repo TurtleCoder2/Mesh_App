@@ -563,6 +563,7 @@ async function connectMqtt() {
 }
 
 const ble = new MeshtasticBleClient({
+    showAllDevices: () => document.getElementById('showAllBluetooth').checked,
   onFromRadio(msg) {
     if (msg.myInfo?.myNodeNum) {
       const nodeId = formatNodeId(msg.myInfo.myNodeNum);

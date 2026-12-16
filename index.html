@@ -36,7 +36,9 @@
         <button id="connectBtn" type="button" class="btn btn-primary">Connect Bluetooth</button>
         <button id="disconnectBtn" type="button" class="btn btn-ghost hidden">Disconnect</button>
       </div>
-      <p id="deviceInfo" class="meta">Pair with your Meshtastic radio over BLE (use Bluefy on iPhone).</p>
+      <label class="check-item"><input type="checkbox" id="showAllBluetooth"> Show all nearby Bluetooth devices (advanced)</label>
+        <p class="meta">By default, the picker shows all radios advertising the Meshtastic BLE service, regardless of brand or name. Advanced mode also shows unrelated devices, but only Meshtastic-compatible ones can connect.</p>
+        <p id="deviceInfo" class="meta">Pair with your Meshtastic radio over BLE (use Bluefy on iPhone).</p>
     </section>
 
     <!-- Step 2: Select Channel -->

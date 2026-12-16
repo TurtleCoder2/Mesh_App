@@ -25,3 +25,11 @@ Open `http://localhost:8080` in desktop Chrome. For Bluefy on iPhone, deploy the
 ## Notes
 
 The original uploaded code included references to `manifest.webmanifest`, `icon.svg`, and a service worker; these were not included among the supplied files. This build omits their references and does not register the service worker, preventing missing-asset and stale-cache issues. BLE and MQTT behavior have not been hardware-tested in this environment. Back up your existing files before replacing them.
+
+## Connect to different Meshtastic radios
+
+The default Bluetooth picker filters by the standard Meshtastic service UUID, **not by a device name or hardware model**. Any nearby Meshtastic-compatible BLE radio advertising that service can be selected, including different manufacturers' radios.
+
+For troubleshooting, check **Show all nearby Bluetooth devices (advanced)** before clicking Connect. This uses `acceptAllDevices` and requests optional access to the Meshtastic service. The app still needs that service and its three characteristics; generic BLE devices and devices running unrelated mesh protocols cannot be used.
+
+The radio supplies its node ID and configured channels at connection time. Ensure the selected radio has the class SENG3240 channel configured before sending. If a different device's channels are missing or authentication fails, check its firmware and BLE configuration.

@@ -76,9 +76,10 @@ export class MeshtasticBleClient {
       throw new Error('Web Bluetooth is not available in this browser. Open this HTTPS page in Bluefy on iPhone or Chrome on desktop/Android.');
     }
 
-    const device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [MESHTASTIC_SERVICE_UUID] }],
-    });
+    const options = this.handlers.showAllDevices?.()
+      ? { acceptAllDevices: true, optionalServices: [MESHTASTIC_SERVICE_UUID] }
+      : { filters: [{ services: [MESHTASTIC_SERVICE_UUID] }] };
+    const device = await navigator.bluetooth.requestDevice(options);
 
     this.cleanupListeners();
     this.device = device;
@@ -88,7 +89,12 @@ export class MeshtasticBleClient {
     // Brief pause helps Bluefy/CoreBluetooth settle before service discovery & CCCD writes.
     await sleep(250);
 
-    const service = await this.server.getPrimaryService(MESHTASTIC_SERVICE_UUID);
+    let service;
+    try {
+      service = await this.server.getPrimaryService(MESHTASTIC_SERVICE_UUID);
+    } catch (err) {
+      throw new Error(`Selected device ${this.device.name || '(unnamed)'} does not expose the Meshtastic BLE service. This app supports Meshtastic-compatible radios, not arbitrary Bluetooth devices. ${err.message}`);
+    }
     this.toRadioChar = await service.getCharacteristic(TORADIO_UUID);
     this.fromRadioChar = await service.getCharacteristic(FROMRADIO_UUID);
     this.fromNumChar = await service.getCharacteristic(FROMNUM_UUID);
