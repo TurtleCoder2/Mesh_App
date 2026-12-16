@@ -1,77 +1,51 @@
-# SENG3240 Meshtastic Channel App
+# SENG3240 Mesh Dashboard v3
 
-A small Vite + TypeScript web app for Chrome that connects to a Wio Tracker L1 Pro over Web Bluetooth, selects Meshtastic channel index 1 (`SENG3240`), sends the fixed message `Howdy from ed`, and logs received messages from that selected channel.
+Static HTML/CSS/JavaScript project for Wio Tracker L1 Pro, Meshtastic firmware 2.7.26, Bluetooth Random PIN, Medium Fast, and channel index 1 named SENG3240.
 
-## Requirements
+## Included
 
-- Wio Tracker L1 Pro running Meshtastic firmware with Bluetooth enabled
-- Channel index 1 configured as `SENG3240` on the radio
-- Desktop Google Chrome with Bluetooth enabled
-- Node.js 20 or newer and npm
-- The radio must not already be connected to the Meshtastic mobile app or another BLE client
+- Direct Web Bluetooth, serialized GATT operations, and explicit configuration-complete handshake
+- Fixed outgoing text: `Howdy from ed`
+- Incoming text log filtered to channel index 1
+- Separate read-only MQTT 3.1.1-over-WSS connection with topic subscription
+- Sensor cards from recognized JSON fields (temperature, pressure, humidity, soil moisture, light, door, verification key, battery, voltage)
+- Diagnostic activity log
 
-## Run locally
+## Run on Windows Chrome
 
-1. Open this folder in Visual Studio or VS Code.
-2. Open a terminal in the project folder.
-3. Install packages:
+Copy these files together into `C:\CENG4200\Mesh_App` (back up existing files first). In PowerShell:
 
-   ```bash
-   npm install
-   ```
-
-4. Start the development server:
-
-   ```bash
-   npm run dev
-   ```
-
-5. Open the localhost URL printed by Vite, normally `http://localhost:5173`.
-
-`localhost` is allowed as a secure context for Web Bluetooth. A deployed copy must use HTTPS.
-
-## Use the app
-
-1. Power on the Wio Tracker L1 Pro and make sure Bluetooth is enabled.
-2. Close any Meshtastic phone app that is connected to the tracker.
-3. Click **Connect Wio Tracker**.
-4. Select the tracker in Chrome's Bluetooth picker.
-5. Wait for the status to change to **Connected**.
-6. Confirm the dropdown shows `1: SENG3240`.
-7. Click **Send message** to broadcast `Howdy from ed` on that channel.
-8. Incoming text messages on the selected channel appear in the received-message log with time, sender, channel, and message. Direction is intentionally omitted.
-
-## Production build
-
-```bash
-npm run build
-npm run preview
+```powershell
+cd C:\CENG4200\Mesh_App
+py -m http.server 8080 --bind 0.0.0.0
 ```
 
-The deployable output is created in `dist/`. Host it on HTTPS for Web Bluetooth.
+Open `http://localhost:8080/` in Chrome. If 8080 is occupied, use 8765 and update the URL. You do not need npm for this version.
 
-## Git setup
+## Run on Bluefy (iPhone)
 
-```bash
-git init
-git add .
-git commit -m "Initial Meshtastic SENG3240 channel app"
-```
+Deploy the static files to GitHub Pages or another HTTPS host. Open the **HTTPS** URL in Bluefy. A LAN HTTP URL does not satisfy Web Bluetooth's secure-context requirement. Disconnect the native Meshtastic app from the Wio before connecting.
 
-Then create an empty remote repository and follow its instructions to add `origin` and push.
+## MQTT
 
-## Bluefy note
+The form pre-fills the broker URL, topic root, channel and username from the user's screenshot. Enter the password at runtime. The full Base64 channel key is not stored or transmitted; encrypted Meshtastic MQTT protobuf payload decoding is **not implemented** in this version. The MQTT client subscribes to `msh/US/2/e/SENG3240/#` by default and displays recognized fields in **JSON** messages only. MQTT does not automatically forward or transmit to the radio. Depending on the class broker's topic layout, adjust the topic root/channel or extend the subscription logic.
 
-Bluefy is an iOS browser that supplies Web Bluetooth support. It is not needed for the requested Chrome target. If the app is later hosted on HTTPS, it can be tested in Bluefy on iPhone/iPad. Treat that as a separate compatibility test because iOS BLE/browser behavior can differ from desktop Chrome.
+**Important:** Class sensor API endpoints, response schema, and encrypted MQTT payload format were not available to validate. Dashboard cards populate from actual recognized MQTT JSON data, not synthetic values. If the class broker only publishes encrypted binary Meshtastic ServiceEnvelope messages, cards will remain empty until a proper decoder and decryption layer are added. Do not commit passwords, keys, or real credentials.
 
-## Troubleshooting
+## Files
 
-- **No device picker:** Use Chrome, enable Bluetooth, and access the app through `localhost` or HTTPS.
-- **Tracker not listed:** Disconnect it from the Meshtastic app or another computer, then restart Bluetooth on the tracker.
-- **Connected but no channels:** The app falls back after 2.5 seconds to channel index 1 named `SENG3240`.
-- **Message fails:** Verify both nodes use the same channel name, PSK, LoRa region, and modem preset.
-- **Messages do not appear:** Only text packets whose channel index matches the selected dropdown value are displayed.
+- `index.html` / `styles.css`: interface
+- `app.js`: UI and data handling
+- `ble.js`: Web Bluetooth radio transport
+- `proto.js`: minimal Meshtastic protobuf codec
+- `mqtt.js`: minimal MQTT 3.1.1 WebSocket subscribe-only client
 
-## SDK maintenance note
+## Verification
 
-This MVP uses the Meshtastic JavaScript core and Web Bluetooth packages from JSR. Meshtastic has since moved its newest official web client to a Kotlin Multiplatform SDK built inside the main web repository. Pin and test SDK upgrades before deploying them.
+1. Open the page, connect Wio, verify `SENG3240` at channel index 1.
+2. Send `Howdy from ed`; a successful GATT write is **not** proof of LoRa delivery.
+3. Connect MQTT; confirm broker CONNACK and SUBACK in activity log.
+4. Watch for actual JSON sensor payloads and live cards.
+5. Test over HTTPS in Bluefy; this project has not been tested against your physical hardware or live broker here.
+
+Reference: adapted design concepts from the user-supplied `NickTorstenson/mesh-browser-app` discussion. The original uploaded source files were not accessible during this build, so this is a new independent implementation rather than a verified line-for-line port.

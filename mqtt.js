@@ -1,0 +1,11 @@
+// Dependency-free MQTT 3.1.1 client over secure WebSockets. Subscribe-only.
+const enc=new TextEncoder(),dec=new TextDecoder();
+const utf=s=>{const b=enc.encode(s);return new Uint8Array([b.length>>8,b.length&255,...b])};
+const rem=n=>{const a=[];do{let x=n%128;n=Math.floor(n/128);a.push(x|(n?128:0));}while(n);return a};
+const packet=(type,p)=>new Uint8Array([type,...rem(p.length),...p]);
+export class MqttReadClient{
+ constructor(h={}){this.h=h;this.ws=null;this.seq=1;this.keep=null;this.connected=false;}
+ async connect(url,user,password,topic){this.disconnect();if(!url.startsWith('wss://'))throw Error('MQTT broker must use wss://');const ws=new WebSocket(url,['mqtt']);this.ws=ws;ws.binaryType='arraybuffer';const clientId='seng3240-'+Math.random().toString(16).slice(2,10);const flags=2|(user?128:0)|(password?64:0);const variable=new Uint8Array([...utf('MQTT'),4,flags,0,30]);const payload=[...utf(clientId),...(user?utf(user):[]),...(password?utf(password):[])];ws.onopen=()=>{ws.send(packet(0x10,new Uint8Array([...variable,...payload])));this.h.log?.('MQTT socket open; authenticating');};ws.onmessage=e=>this.parse(new Uint8Array(e.data),topic);ws.onerror=()=>this.h.log?.('MQTT WebSocket error');ws.onclose=()=>{this.connected=false;clearInterval(this.keep);this.h.status?.('Disconnected');};}
+ parse(b,topic){if(b.length<2)return;const type=b[0]>>4;let n=0,m=1,p=1,x;do{if(p>=b.length)return;x=b[p++];n+=(x&127)*m;m*=128;}while(x&128);if(p+n>b.length)return;const v=b.slice(p,p+n);if(type===2){if(v[1]!==0){this.h.status?.('Broker rejected login (code '+v[1]+')');this.disconnect();return;}this.connected=true;this.h.status?.('Connected');this.h.log?.('MQTT authenticated');const id=this.seq++;this.ws.send(packet(0x82,new Uint8Array([id>>8,id&255,...utf(topic),0])));this.keep=setInterval(()=>{if(this.ws?.readyState===1)this.ws.send(new Uint8Array([0xc0,0]));},20000);}else if(type===9)this.h.log?.('MQTT subscription acknowledged');else if(type===3){if(v.length<2)return;const len=(v[0]<<8)|v[1];if(len+2>v.length)return;const t=dec.decode(v.slice(2,2+len));let offset=2+len;if((b[0]&6)!==0)offset+=2;this.h.message?.(t,dec.decode(v.slice(offset)));}else if(type===13){} }
+ disconnect(){clearInterval(this.keep);this.connected=false;try{this.ws?.close();}catch{}this.ws=null;this.h.status?.('Disconnected');}
+}
