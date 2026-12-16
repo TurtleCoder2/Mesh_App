@@ -1,27 +1,27 @@
-# Add independent REST API dashboard to Version 3
+# SENG3240 Mesh Dashboard v4
 
-This is a drop-in update for the existing Version 3 HTML/JS app. It does **not** modify `app.js`, `ble.js`, `proto.js`, `mqtt.js`, or your existing MQTT settings.
+This revision uses the uploaded Nick Torstenson reference implementation as the foundation for Bluetooth, protobuf parsing, MQTT encryption/decryption, TX diagnostics and the channel message log. It adds the independent REST dashboard and a random Ed light-level generator.
 
-## Install in PowerShell
-
-1. Extract this ZIP to a temporary folder, e.g. `C:\Users\coredwj\Downloads\mesh_api_update`.
-2. Open PowerShell in your active app directory:
+## Test locally
 
 ```powershell
 cd C:\CENG4200\Mesh_App
-py C:\Users\coredwj\Downloads\mesh_api_update\install_update.py
 py -m http.server 8080 --bind 0.0.0.0
 ```
 
-3. Open `http://localhost:8080` in Chrome. The new **Class sensor API** section appears at the top of the dashboard.
-4. Paste the **actual sensor REST API URL** (not the MQTT `wss://` URL) and click **Save & fetch**.
-5. The URL is saved in this browser's localStorage; the dashboard fetches automatically on future page loads and every 15 seconds while the tab is visible.
+Open `http://localhost:8080` in desktop Chrome. For Bluefy on iPhone, deploy the files over HTTPS (GitHub Pages, Netlify, etc.). A LAN HTTP URL does not enable Web Bluetooth on iPhone.
 
-## Requirements / limitations
+## What to expect
 
-- The endpoint must return JSON and allow browser requests via CORS.
-- Supports arrays, and arrays under `readings`, `sensors`, `data`, `results`, or `items`, or one flat JSON object.
-- Does not include an API key or other authentication headers; if required, supply the endpoint's authentication specification before adding it.
-- Uses HTTPS URLs (or HTTP localhost for desktop testing). A URL pointing to the MQTT WebSocket endpoint will not work.
-- The sensor cards reflect actual API data, not synthetic examples.
-- If the class API uses a different response structure, provide a sample JSON response for exact field mapping.
+- API dashboard GETs `https://nodered.nicktorstenson.com/sensor-api` on load, and refreshes every 15 seconds. It is independent of BLE and MQTT. Response schema and CORS have not been validated against the live endpoint; the UI shows an error if fetching fails.
+- Connect Wio Tracker L1 Pro using Bluetooth. Channel 1 `SENG3240` should populate from radio configuration. The radio's node ID is extracted from `my_info` when supplied.
+- Click **Generate Random Light Level (Ed)**, then **Send**. Payload follows the reference schema: `{"node_id":"!xxxxxxxx","timestamp":"...","data_packs":[{"variable":"light_level","value":42}]}`.
+- Send mode also supports custom text and the full set of class variables. It enforces a 233-byte UTF-8 payload limit.
+- TX Debug tracks GATT write, radio queue status, routing ACK/NAK and MQTT publish separately.
+- MQTT is optional. Broker URL and username are prefilled. Enter the password and Base64 PSK **each session**. Credentials are intentionally not saved to localStorage or committed in code. The reference code had hardcoded secrets, which were removed.
+- MQTT supports RX/TX using encrypted Meshtastic ServiceEnvelope, unlike the previous JSON-only MQTT client.
+- Incoming messages include sender, channel, LoRa signal metadata, and duplicate suppression.
+
+## Notes
+
+The original uploaded code included references to `manifest.webmanifest`, `icon.svg`, and a service worker; these were not included among the supplied files. This build omits their references and does not register the service worker, preventing missing-asset and stale-cache issues. BLE and MQTT behavior have not been hardware-tested in this environment. Back up your existing files before replacing them.

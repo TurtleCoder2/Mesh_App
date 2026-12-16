@@ -1,1 +1,260 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SENG3240 Mesh Dashboard</title><link rel="stylesheet" href="styles.css"></head><body><main><header><span class="kicker">WIO TRACKER L1 PRO · BLUEFY READY</span><h1>SENG3240 Mesh Dashboard</h1><p>Bluetooth messaging, class MQTT, and live sensor readings</p></header><div class="layout"><div class="left"><section class="card"><h2>Radio &amp; channel</h2><p class="pill" id="ble-status">Disconnected</p><div class="row"><button id="ble-connect">Connect Bluetooth</button><button id="ble-disconnect" class="secondary" disabled>Disconnect</button></div><p class="hint" id="radio-name">No device selected</p><label>Configured channel<select id="channel" disabled><option value="1">1: SENG3240 (expected)</option></select></label><p class="hint" id="channel-note">Awaiting channel configuration</p></section><section class="card"><h2>Class MQTT</h2><p class="pill" id="mqtt-status">Disconnected</p><label>WebSocket URL<input id="broker" value="wss://jolly-star-7fed.chrisviongxay.workers.dev/mqtt" autocomplete="off"></label><div class="row"><label>Topic root<input id="topic" value="msh/US"></label><label>Channel<input id="mqtt-channel" value="SENG3240"></label></div><label>Username<input id="username" value="meshdev" autocomplete="username"></label><label>Password (session only)<input id="password" type="password" autocomplete="off" placeholder="Enter broker password"></label><label>Full Base64 channel key (session only, reserved for encrypted payload decoding)<input id="channel-key" type="password" autocomplete="off" placeholder="Enter key if needed"></label><label>Sender radio ID (optional)<input id="sender" placeholder="!89ac7721"></label><div class="row"><button id="mqtt-connect">Connect MQTT</button><button id="mqtt-disconnect" class="secondary">Disconnect</button></div><p class="hint">Subscribes to <code id="subscription">msh/US/2/e/SENG3240/#</code>. No automatic BLE-to-MQTT forwarding or MQTT-to-radio transmission.</p></section><section class="card"><h2>Send message</h2><label>Fixed text<input readonly value="Howdy from ed"></label><button id="send" disabled>Send on channel 1</button><p class="hint" id="send-result">Waiting for radio</p></section><section class="card"><div class="row spread"><h2>Received channel messages</h2><button class="secondary" id="clear-messages">Clear</button></div><ul id="messages"><li class="muted">No messages received</li></ul></section></div><div class="right"><section class="card"><div class="row spread"><h2>Physical environment</h2><span class="badge">Live data</span></div><div id="physical" class="cards"></div></section><section class="card"><div class="row spread"><h2>Class sensor values</h2><span class="badge" id="sensor-count">0 sensors</span></div><p class="hint">Cards appear when MQTT publishes recognized JSON sensor fields. No readings are fabricated.</p><div id="sensors" class="cards"></div></section><section class="card"><div class="row spread"><h2>Connection &amp; MQTT activity</h2><button id="clear-log" class="secondary">Clear</button></div><ol id="activity"></ol></section></div></div><footer>Web Bluetooth on iPhone requires HTTPS in Bluefy. Keep the Meshtastic iPhone app disconnected while using this page.</footer></main><script type="module" src="app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SENG3240 Class Mesh Dashboard</title>
+  <meta name="description" content="Connect to Meshtastic over Bluetooth (Bluefy / Web BLE) and send formatted messages to a channel.">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mesh Sender">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <div>
+        <h1>SENG3240 Mesh Dashboard</h1>
+        <p class="subtitle">Wio L1 Pro &middot; Web Bluetooth</p>
+      </div>
+      <span id="statusBadge" class="badge badge-idle">Disconnected</span>
+    </header>
+
+    <section id="envWarning" class="banner banner-warn hidden" role="alert"></section>
+
+    <!-- Step 1: Connect -->
+    <section class="card" aria-labelledby="step1-title">
+      <div class="card-head">
+        <span class="step-num">1</span>
+        <h2 id="step1-title">Connect Radio</h2>
+      </div>
+      <div class="row">
+        <button id="connectBtn" type="button" class="btn btn-primary">Connect Bluetooth</button>
+        <button id="disconnectBtn" type="button" class="btn btn-ghost hidden">Disconnect</button>
+      </div>
+      <p id="deviceInfo" class="meta">Pair with your Meshtastic radio over BLE (use Bluefy on iPhone).</p>
+    </section>
+
+    <!-- Step 2: Select Channel -->
+    <section class="card" aria-labelledby="step2-title">
+      <div class="card-head">
+        <span class="step-num">2</span>
+        <h2 id="step2-title">Channel</h2>
+      </div>
+      <label class="field">
+        <span>Target Channel (0&ndash;7)</span>
+        <select id="channelSelect"></select>
+      </label>
+      <p id="channelHint" class="meta">Connect to load channel names from your radio, or pick an index now.</p>
+    </section>
+
+    <!-- Step 3: Format & Send Message -->
+    <section class="card" aria-labelledby="step3-title">
+      <div class="card-head">
+        <span class="step-num">3</span>
+        <h2 id="step3-title">Message</h2>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Message format">
+        <button id="modeSensorBtn" type="button" class="seg-btn active" role="tab" aria-selected="true">Sensor JSON</button>
+        <button id="modeCustomBtn" type="button" class="seg-btn" role="tab" aria-selected="false">Custom</button>
+      </div>
+
+      <button id="randomLightBtn" type="button" class="btn btn-ghost">Generate Random Light Level (Ed)</button>
+        <!-- Sensor JSON Mode -->
+      <div id="sensorForm" class="stack">
+        <div class="grid-2">
+          <label class="field">
+            <span>Node ID</span>
+            <input id="nodeIdInput" type="text" placeholder="!1234abcd" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="field">
+            <span>Variable</span>
+            <select id="varSelect">
+              <option value="verification_key">verification_key</option>
+              <option value="ambient_temperature">ambient_temperature</option>
+              <option value="ambient_humidity">ambient_humidity</option>
+              <option value="barometric_pressure">barometric_pressure</option>
+              <option value="soil_humidity">soil_humidity</option>
+              <option value="soil_humidity_2">soil_humidity_2</option>
+              <option value="door_open">door_open</option>
+              <option value="light_level">light_level</option>
+              <option value="temperature">temperature</option>
+              <option value="is_at_school">is_at_school</option>
+              <option value="air_quality">air_quality</option>
+              <option value="grade">grade</option>
+              <option value="__custom__">Custom variable...</option>
+            </select>
+          </label>
+        </div>
+
+        <label id="customVarWrap" class="field hidden">
+          <span>Custom Variable Name</span>
+          <input id="customVarInput" type="text" placeholder="my_variable" autocomplete="off" spellcheck="false">
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Value</span>
+            <input id="valueInput" type="text" placeholder="true, 72.5, or text" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>Timestamp</span>
+            <select id="tsModeSelect">
+              <option value="auto">Auto UTC on send</option>
+              <option value="custom">Custom ISO string</option>
+            </select>
+          </label>
+        </div>
+
+        <label id="customTsWrap" class="field hidden">
+          <span>Custom Timestamp</span>
+          <input id="customTsInput" type="text" placeholder="2026-12-02T15:30:00Z" autocomplete="off" spellcheck="false">
+        </label>
+
+        <div class="preview-box">
+          <div class="preview-head">
+            <span>Payload Preview</span>
+            <span id="sensorBytes" class="bytes">0 / 233 B</span>
+          </div>
+          <pre id="jsonPreview"></pre>
+        </div>
+      </div>
+
+      <!-- Custom Message Mode -->
+      <div id="customForm" class="stack hidden">
+        <label class="field">
+          <span>Custom Message / JSON</span>
+          <textarea id="customMsgInput" rows="4" placeholder="Type any text or JSON payload..."></textarea>
+        </label>
+        <div class="preview-head">
+          <span class="meta">UTF-8 length (Meshtastic limit: 233 B)</span>
+          <span id="customBytes" class="bytes">0 / 233 B</span>
+        </div>
+      </div>
+
+      <button id="sendBtn" type="button" class="btn btn-send" disabled>Send to Channel 1</button>
+      <p id="sendFeedback" class="meta" aria-live="polite"></p>
+
+      <div id="txDebugBox" class="tx-debug hidden" aria-live="polite">
+        <div class="tx-debug-head">
+          <span>TX Debug</span>
+          <span id="txPacketId" class="bytes"></span>
+        </div>
+        <div class="tx-steps">
+          <div class="tx-row">
+            <span class="tx-label">1. BLE &rarr; Radio</span>
+            <span id="txStepBle" class="tx-val">-</span>
+          </div>
+          <div class="tx-row">
+            <span class="tx-label">2. Radio TX Queue</span>
+            <span id="txStepQueue" class="tx-val">-</span>
+          </div>
+          <div class="tx-row">
+            <span class="tx-label">3. Mesh ACK / Relay</span>
+            <span id="txStepAck" class="tx-val">-</span>
+          </div>
+          <div id="txMqttRow" class="tx-row hidden">
+            <span class="tx-label">4. MQTT Publish</span>
+            <span id="txStepMqtt" class="tx-val">-</span>
+          </div>
+        </div>
+        <p id="txDetail" class="meta"></p>
+      </div>
+    </section>
+
+    <!-- Optional MQTT (WebSocket Bridge) -->
+    <section class="card card-compact" aria-labelledby="mqtt-title">
+      <div class="card-head-between">
+        <div class="card-head">
+          <h2 id="mqtt-title">MQTT (Optional)</h2>
+          <span id="mqttBadge" class="badge badge-idle">Off</span>
+        </div>
+        <label class="toggle-wrap">
+          <input id="mqttEnableToggle" type="checkbox">
+          <span>Enable</span>
+        </label>
+      </div>
+
+      <div id="mqttBody" class="stack hidden">
+        <label class="field">
+          <span>WebSocket Bridge URL (wss://)</span>
+          <input id="mqttUrlInput" type="url" placeholder="wss://your-bridge-host/mqtt" autocomplete="off" spellcheck="false">
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Username</span>
+            <input id="mqttUserInput" type="text" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="mqttPassInput" type="password" autocomplete="off">
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Root Topic</span>
+            <input id="mqttRootInput" type="text" placeholder="msh/US" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="field">
+            <span>Channel Name</span>
+            <input id="mqttChannelInput" type="text" placeholder="SENG3240" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Channel PSK (Base64)</span>
+          <input id="mqttPskInput" type="text" autocomplete="off" spellcheck="false">
+        </label>
+
+        <div class="check-row">
+          <label class="check-item">
+            <input id="mqttRxCheck" type="checkbox">
+            <span>RX (Subscribe)</span>
+          </label>
+          <label class="check-item">
+            <input id="mqttTxCheck" type="checkbox">
+            <span>TX (Publish)</span>
+          </label>
+        </div>
+
+        <div class="row">
+          <button id="mqttConnectBtn" type="button" class="btn btn-primary">Connect MQTT</button>
+          <button id="mqttDisconnectBtn" type="button" class="btn btn-ghost hidden">Disconnect</button>
+        </div>
+        <p id="mqttHint" class="meta">Browsers require a wss:// bridge for mqtt.meshtastic.org:1883 (see README).</p>
+      </div>
+    </section>
+
+    <!-- Received Messages Log -->
+    <section class="card card-compact" aria-labelledby="rx-title">
+      <div class="card-head-between">
+        <div class="card-head">
+          <h2 id="rx-title">Received Messages</h2>
+          <span id="rxCount" class="count-pill">0</span>
+        </div>
+        <button id="clearRxBtn" type="button" class="link-btn">Clear</button>
+      </div>
+      <p id="rxEmpty" class="meta">No messages received yet.</p>
+      <ul id="rxList" class="rx-list hidden" aria-live="polite"></ul>
+    </section>
+
+    <!-- Lightweight Activity Log -->
+    <section class="card card-compact" aria-labelledby="log-title">
+      <div class="card-head-between">
+        <h2 id="log-title">Activity</h2>
+        <button id="clearLogBtn" type="button" class="link-btn">Clear</button>
+      </div>
+      <ul id="logList" class="log-list"></ul>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
